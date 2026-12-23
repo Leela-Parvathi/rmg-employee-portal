@@ -1,0 +1,301 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserType {
+  ADMIN_RMG
+  EMPLOYEE
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum SkillCategory {
+  PROGRAMMING_LANGUAGE
+  FRONTEND
+  BACKEND
+  DATABASE
+  CLOUD
+  DEVOPS_CICD
+  AI_ML
+  TESTING
+  FRAMEWORKS_LIBRARIES
+  OTHER
+}
+
+enum ProficiencyLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum DocumentType {
+  RESUME
+  CERTIFICATE
+  AVATAR
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  ALLOCATED
+  IN_INTERVIEW
+}
+
+enum AllocationStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  ON_HOLD
+  CANCELLED
+}
+
+enum InterviewResult {
+  PENDING
+  SELECTED
+  REJECTED
+}
+
+model User {
+  id             String        @id @default(cuid())
+  employeeId     String?       @unique
+  employee       Employee?     @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  email          String        @unique
+  passwordHash   String
+  userType       UserType      @default(EMPLOYEE)
+  accountStatus  AccountStatus @default(ACTIVE)
+  isLoginEnabled Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  uploadedDocuments   EmployeeDocument[]     @relation("DocumentUploader")
+  updatedAvailability EmployeeAvailability[] @relation("AvailabilityUpdater")
+  createdAllocations  ProjectAllocation[]    @relation("AllocationCreator")
+  createdInterviews   Interview[]            @relation("InterviewCreator")
+  updatedInterviews   Interview[]            @relation("InterviewUpdater")
+  auditLogs           AuditLog[]             @relation("AuditActor")
+
+  @@map("users")
+}
+
+model Employee {
+  id                   String    @id @default(cuid())
+  employeeCode         String    @unique
+  fullName             String
+  email                String    @unique
+  phoneNumber          String?
+  designation          String
+  department           String
+  tier                 String?
+  workCategory         String    @default("Developer")
+  location             String?
+  joiningDate          DateTime
+  totalExperienceYears Float     @default(0)
+  previousProjectName  String?
+  previousManagerName  String?
+  currentProjectName   String?
+  currentManagerName   String?
+  domain               String?
+  professionalSummary  String?   @db.Text
+  educationSummary     String?   @db.Text
+  lastProfileUpdatedAt DateTime  @default(now())
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  user         User?
+  skills       EmployeeSkill[]
+  projects     EmployeeProject[]
+  documents    EmployeeDocument[]
+  availability EmployeeAvailability?
+  allocations  ProjectAllocation[]
+  interviews   Interview[]
+
+  @@index([fullName])
+  @@index([department])
+  @@index([location])
+  @@index([designation])
+  @@map("employees")
+}
+
+model EmployeeSkill {
+  id              String           @id @default(cuid())
+  employeeId      String
+  employee        Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  skillName       String
+  category        SkillCategory    @default(OTHER)
+  experienceYears Float            @default(0)
+  proficiency     ProficiencyLevel @default(INTERMEDIATE)
+  isPrimary       Boolean          @default(false)
+  lastUsedYear    Int?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([employeeId])
+  @@index([skillName])
+  @@map("employee_skills")
+}
+
+model EmployeeProject {
+  id               String    @id @default(cuid())
+  employeeId       String
+  employee         Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  projectName      String
+  clientName       String?
+  domain           String?
+  startDate        DateTime
+  endDate          DateTime?
+  isOngoing        Boolean   @default(false)
+  role             String
+  technologies     String[]  @default([])
+  responsibilities String?   @db.Text
+  description      String?   @db.Text
+  achievements     String?   @db.Text
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([employeeId])
+  @@map("employee_projects")
+}
+
+model EmployeeDocument {
+  id           String       @id @default(cuid())
+  employeeId   String
+  employee     Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  documentType DocumentType
+  fileName     String
+  storageKey   String       @unique
+  mimeType     String
+  fileSize     Int
+  fileData     Bytes?
+  isActive     Boolean      @default(true)
+  uploadedById String?
+  uploadedBy   User?        @relation("DocumentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  uploadedAt   DateTime     @default(now())
+
+  @@index([employeeId, documentType, isActive])
+  @@map("employee_documents")
+}
+
+model EmployeeAvailability {
+  id                  String              @id @default(cuid())
+  employeeId          String              @unique
+  employee            Employee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  status              AvailabilityStatus  @default(AVAILABLE)
+  previousStatus      AvailabilityStatus?
+  totalAllocationPct  Int                 @default(0)
+  availableFromDate   DateTime?
+  expectedReleaseDate DateTime?
+  benchStartDate      DateTime?
+  internalNotes       String?             @db.Text
+  updatedById         String?
+  updatedBy           User?               @relation("AvailabilityUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt           DateTime            @updatedAt
+
+  @@index([status])
+  @@index([expectedReleaseDate])
+  @@map("employee_availability")
+}
+
+model ProjectAllocation {
+  id               String           @id @default(cuid())
+  employeeId       String
+  employee         Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  projectName      String
+  clientName       String?
+  role             String
+  allocationPct    Int
+  startDate        DateTime
+  expectedEndDate  DateTime
+  actualEndDate    DateTime?
+  reportingManager String?
+  notes            String?          @db.Text
+  status           AllocationStatus @default(ACTIVE)
+  createdById      String?
+  createdBy        User?            @relation("AllocationCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  projectOpeningId String?
+  projectOpening   ProjectOpening?  @relation(fields: [projectOpeningId], references: [id], onDelete: SetNull)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([employeeId, status])
+  @@index([expectedEndDate])
+  @@map("project_allocations")
+}
+
+model Interview {
+  id                   String          @id @default(cuid())
+  employeeId           String
+  employee             Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  clientName           String
+  projectOrOpportunity String
+  interviewDate        DateTime?
+  roundName            String
+  status               InterviewStatus @default(SCHEDULED)
+  result               InterviewResult @default(PENDING)
+  internalFeedback     String?         @db.Text
+  sharedFeedback       String?         @db.Text
+  isStatusShared       Boolean         @default(false)
+  createdById          String?
+  createdBy            User?           @relation("InterviewCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById          String?
+  updatedBy            User?           @relation("InterviewUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  projectOpeningId     String?
+  projectOpening       ProjectOpening? @relation(fields: [projectOpeningId], references: [id], onDelete: SetNull)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  @@index([employeeId])
+  @@index([interviewDate])
+  @@index([status])
+  @@map("interviews")
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  actorUserId   String?
+  actor         User?    @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  action        String
+  entityType    String
+  entityId      String
+  previousValue Json?
+  newValue      Json?
+  createdAt     DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model ProjectOpening {
+  id                 String   @id @default(cuid())
+  projectName        String
+  leadName           String?
+  roleTitle          String
+  workCategory       String   @default("Developer")
+  availableSeats     Int      @default(1)
+  requiredSkills     String[]
+  description        String?  @db.Text
+  status             String   @default("OPEN")
+  createdById        String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  allocations ProjectAllocation[]
+  interviews  Interview[]
+
+  @@index([status])
+  @@map("project_openings")
+}

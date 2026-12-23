@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment & secrets (never commit real credentials)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Build output
+dist/
+build/
+**/dist/
+*.tsbuildinfo
+
+# Local file storage (documents are now stored in PostgreSQL)
+backend/uploads/
+backend/storage/
+uploads/
+storage/
+
+# Local demo data (contains employee emails — keep out of the repo)
+/AICoE_Dummy_5_Employees.xlsx
+
+# Logs, coverage & OS/editor files
+*.log
+coverage/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
